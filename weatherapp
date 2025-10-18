@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🌤️ Weather App</title>
+  <style>
+    :root{
+      --bg1: #1e3c72;
+      --bg2: #2a5298;
+      --card: rgba(255, 255, 255, 0.08);
+      --accent: #00e0ff;
+      --text: #eef4fb;
+      --muted: #b0c4de;
+      --radius: 16px;
+    }
+
+    *{box-sizing:border-box; margin:0; padding:0; font-family: "Poppins", system-ui, sans-serif;}
+    body{
+      min-height:100vh;
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      color: var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+
+    .app{
+      width:100%;
+      max-width:600px;
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      border-radius: var(--radius);
+      padding:28px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+      animation: fadeIn 0.6s ease-out;
+    }
+
+    header{
+      display:flex; align-items:center; gap:12px; margin-bottom:14px;
+    }
+    .logo{
+      width:50px; height:50px; display:flex; align-items:center; justify-content:center;
+      background: rgba(255,255,255,0.1); border-radius:12px; font-size:28px;
+    }
+    h1{font-size:22px; font-weight:600;}
+    p.lead{color:var(--muted); font-size:14px; margin-top:4px;}
+
+    .controls{display:flex; gap:8px; margin:20px 0;}
+    input[type="text"]{
+      flex:1; padding:12px 14px; border-radius:12px;
+      border:none; outline:none; font-size:15px;
+      background: rgba(255,255,255,0.12); color:white;
+      transition: background 0.2s;
+    }
+    input[type="text"]:focus{background: rgba(255,255,255,0.18);}
+    button{
+      background: var(--accent); color:#002b36; border:none;
+      padding:12px 16px; border-radius:12px; font-weight:600;
+      cursor:pointer; transition:transform 0.2s;
+    }
+    button:hover{transform:scale(1.05);}
+    button[disabled]{opacity:0.6; cursor:not-allowed;}
+
+    .card{
+      display:flex; gap:16px; align-items:center;
+      background: rgba(255,255,255,0.08);
+      padding:18px; border-radius:var(--radius);
+      margin-top:10px; animation: fadeIn 0.6s ease-out;
+    }
+    .icon img{width:90px; height:90px; border-radius:12px;}
+    .meta{display:flex; flex-direction:column; gap:6px;}
+    .temp{font-size:36px; font-weight:700;}
+    .desc{color:var(--muted); font-size:15px;}
+    .row{display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;}
+    .chip{
+      background: rgba(255,255,255,0.1);
+      border-radius:10px; padding:8px 12px;
+      font-size:13px;
+    }
+
+    .error{margin-top:14px; padding:10px; border-radius:10px;
+      background:#471c24; color:#ffbaba; display:none;
+    }
+
+    .footer{text-align:center; color:var(--muted); font-size:13px; margin-top:18px;}
+
+    @keyframes fadeIn {
+      from{opacity:0; transform:translateY(10px);}
+      to{opacity:1; transform:translateY(0);}
+    }
+
+    @media (max-width:520px){
+      .card{flex-direction:column; text-align:center;}
+      .icon img{margin:0 auto;}
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="logo">🌤️</div>
+      <div>
+        <h1>Weather App</h1>
+        <p class="lead">Enter a location to check the current temperature.</p>
+      </div>
+    </header>
+
+    <section>
+      <div class="controls">
+        <input id="locationInput" type="text" placeholder="e.g. Mumbai or 10001 or 19.07,72.87" />
+        <button id="searchBtn">Search</button>
+      </div>
+
+      <div id="error" class="error"></div>
+      <div id="output"></div>
+
+      <p class="footer">🌎 Powered by Weather Forecast</p>
+    </section>
+  </main>
+
+  <script>
+    const API_KEY = '13bebb082eb5433aa17154419251610';
+    const API_BASE = 'https://api.weatherapi.com/v1/current.json';
+    const input = document.getElementById('locationInput');
+    const btn = document.getElementById('searchBtn');
+    const output = document.getElementById('output');
+    const errorEl = document.getElementById('error');
+
+    btn.addEventListener('click', () => fetchWeather(input.value.trim()));
+    input.addEventListener('keydown', e => { if(e.key === 'Enter') fetchWeather(input.value.trim()); });
+
+    function showError(msg){ errorEl.style.display='block'; errorEl.textContent=msg; output.innerHTML=''; }
+    function clearError(){ errorEl.style.display='none'; }
+
+    async function fetchWeather(location){
+      clearError();
+      if(!location){ showError('Please enter a location.'); return; }
+
+      btn.disabled = true; btn.textContent = 'Loading...';
+      try{
+        const resp = await fetch(`${API_BASE}?key=${API_KEY}&q=${encodeURIComponent(location)}&aqi=yes`);
+        if(!resp.ok) throw new Error(`Error: ${resp.status}`);
+        const data = await resp.json();
+        renderWeather(data);
+      }catch(err){ showError(err.message); }
+      finally{ btn.disabled = false; btn.textContent = 'Search'; }
+    }
+
+    function renderWeather(data){
+      if(!data || !data.location || !data.current){ showError('Invalid response'); return; }
+
+      const { location: loc, current: cur } = data;
+      const iconUrl = cur.condition.icon.startsWith('//') ? 'https:' + cur.condition.icon : cur.condition.icon;
+      const html = `
+        <div class="card">
+          <div class="icon"><img src="${iconUrl}" alt="${cur.condition.text}" /></div>
+          <div class="meta">
+            <div class="temp">${Math.round(cur.temp_c)}°C</div>
+            <div class="desc">${cur.condition.text} • ${loc.name}, ${loc.country}</div>
+            <div class="row">
+              <div class="chip">Feels like: ${Math.round(cur.feelslike_c)}°C</div>
+              <div class="chip">Humidity: ${cur.humidity}%</div>
+              <div class="chip">Wind: ${cur.wind_kph} kph</div>
+              <div class="chip">Cloud: ${cur.cloud}%</div>
+            </div>
+          </div>
+        </div>`;
+      output.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
